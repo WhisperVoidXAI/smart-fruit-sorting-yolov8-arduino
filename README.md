@@ -1,5 +1,17 @@
 # Intelligent Fruit Quality Sorting System
 
+![YOLOv8](https://img.shields.io/badge/model-YOLOv8m-00FFFF)
+![Arduino](https://img.shields.io/badge/hardware-Arduino%20Uno-00979D?logo=arduino)
+![mAP50](https://img.shields.io/badge/mAP%400.5-0.865-success)
+
+<div dir="rtl">
+
+نظام رؤية حاسوبية يفرز الفاكهة حسب الجودة على خط إنتاج حقيقي: كاميرا ونموذج YOLOv8m يصنّفان كل ثمرة (درجة أولى، درجة ثانية، تالفة)
+في الزمن الحقيقي، ويرسلان القرار إلى لوحتي Arduino تحرّكان محركات سيرفو لتوجيه الثمرة إلى الصندوق الصحيح، مع تطبيق لإدارة الإنتاج
+وتحليل نسب الجودة.
+
+</div>
+
 Real-time computer vision system that automates fruit quality inspection and sorting on a production line — detecting, classifying, and physically routing each fruit without human intervention.
 
 ## Overview
@@ -8,29 +20,41 @@ Manual fruit sorting is slow, inconsistent, and expensive at scale. This system 
 
 A companion management/analytics application gives production supervisors live visibility into quality rates, defect rates, and throughput, turning raw sorting output into data that supports operational decisions.
 
-## Repository Contents
+## Repository contents
 
-This repository showcases the project's results and design rather than hosting the full training/inference codebase:
+| Path | What it is |
+|---|---|
+| [`media/system-demo.mp4`](media/system-demo.mp4) | The complete system sorting fruit on the conveyor |
+| [`media/manual-sorting-comparison.mp4`](media/manual-sorting-comparison.mp4) | The manual sorting process the system replaces |
+| [`media/dataset-labeling-tutorial.mp4`](media/dataset-labeling-tutorial.mp4) | How the training images were labelled |
+| [`app/fruit-sorting-dashboard.apk`](app/fruit-sorting-dashboard.apk) | Android build of the management & analytics app |
+| [`docs/system-presentation.pptx`](docs/system-presentation.pptx) | Full presentation: design, training methodology and results |
+| [`training/`](training) | YOLOv8 training log (`results.csv`), label statistics and a sample training batch |
+| [`tools/analyze_training.py`](tools/analyze_training.py) | Reproduces the metrics and curves below from the training log |
 
-- 📊 **Trained model weights** (YOLOv8m, `.pt`) — see [Releases](../../releases) for download (hosted there due to file size)
-- 🖼️ **Sample dataset images** illustrating the three quality classes
-- 🎥 **Demo videos** of the system running on the physical sorting line — see [Releases](../../releases) or [YouTube link]
-- 📑 **Full project presentation** (PDF/slides) covering design, training methodology, and results in detail
+The Python training/inference pipeline, Arduino firmware and the app's source code are not published here;
+the trained weights are available on request.
 
-The source code (Python training/inference pipeline, Arduino firmware, management app) is not published in this repository. Feel free to reach out if you'd like to discuss the implementation in more depth.
+## Results
 
-## Repository Contents
+From the training log [`training/results.csv`](training/results.csv) (YOLOv8m, 3 classes, 90 epochs, ~5.3 h):
 
-This repository showcases the project's results and design rather than hosting the full training/inference codebase:
+| Metric (validation set) | Best epoch (75) | Final epoch (90) |
+|---|---|---|
+| Precision | 0.823 | 0.814 |
+| Recall | 0.884 | 0.879 |
+| mAP@0.5 | **0.865** | 0.863 |
+| mAP@0.5:0.95 | **0.685** | 0.649 |
 
-- 📊 **Trained model weights** (YOLOv8m, `.pt`) — see [Releases](../../releases) for download (hosted there due to file size)
-- 🖼️ **Sample dataset images** illustrating the three quality classes
-- 📈 **YOLO training/validation result images** (confusion matrix, metric curves, prediction samples on test images)
-- 📱 **Management & analytics app (APK)** — Android build of the companion monitoring application, available in [Releases](../../releases)
-- 🎥 **Demo videos** of the system running on the physical sorting line — see [Releases](../../releases) or [YouTube link]
-- 📑 **Full project presentation** (PDF/slides) covering design, training methodology, and results in detail
+| Validation metrics | Losses |
+|---|---|
+| ![Validation metrics](training/plots/metrics.png) | ![Training and validation losses](training/plots/losses.png) |
 
-The source code (Python training/inference pipeline, Arduino firmware, management app source) is not published in this repository. Feel free to reach out if you'd like to discuss the implementation in more depth.
+| Label distribution | Training batch sample |
+|---|---|
+| ![Labels](training/labels.jpg) | ![Training batch](training/train_batch0.jpg) |
+
+Regenerate the table and plots with `pip install pandas matplotlib && python tools/analyze_training.py`.
 
 ## System Architecture
 
@@ -57,6 +81,8 @@ Camera (live feed) → YOLOv8m inference → Classification decision
 
 ### Training configuration (key parameters)
 
+Representative configuration (the run logged in `training/results.csv` trained for 90 epochs):
+
 ```python
 from ultralytics import YOLO
 
@@ -73,11 +99,19 @@ model.train(
     lrf=0.01,
     weight_decay=0.0003,
     warmup_epochs=3,
-    patience=20,          # early stopping if no improvement for 20 epochs
-    hsv_h=0.02, hsv_s=0.8, hsv_v=0.6,   # color/lighting augmentation
-    degrees=10, translate=0.2, scale=0.6, shear=5, perspective=0.001,
-    flipud=0.3, fliplr=0.5,
-    mosaic=1.0, mixup=0.2,              # combined-image augmentation
+    patience=20,  # early stopping if no improvement for 20 epochs
+    hsv_h=0.02,
+    hsv_s=0.8,
+    hsv_v=0.6,  # color/lighting augmentation
+    degrees=10,
+    translate=0.2,
+    scale=0.6,
+    shear=5,
+    perspective=0.001,
+    flipud=0.3,
+    fliplr=0.5,
+    mosaic=1.0,
+    mixup=0.2,  # combined-image augmentation
     workers=4,
     pretrained=True,
     save_period=1,
@@ -132,7 +166,7 @@ Compared to manual sorting, the automated system trades a higher upfront cost fo
 
 ## Contact
 
-Interested in an automated sorting or visual inspection system for your product line? Reach out via [LinkedIn](www.linkedin.com/in/ibrahim-ai-eng)
+Interested in an automated sorting or visual inspection system for your product line? Reach out via [LinkedIn](https://www.linkedin.com/in/ibrahim-ai-eng)
 
 ---
 *Developed as part of an applied engineering project at Zarqa Technical College.*
